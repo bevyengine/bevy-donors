@@ -207,11 +207,23 @@ pub enum EveryOrgToDonorError {
     ParseAmountError(#[from] ParseFloatError),
 }
 
+/// Donor IDs in this list will ignore the private flag. Only add entries here with the donor's consent!
+const PRIVATE_OVERRIDES: &[&str] = &["e6434d51-6605-4fe4-ae30-9e725662fff5"];
+
+impl EveryOrgDonorCsv {
+    fn has_private_override(&self) -> bool {
+        let Some(donor_id) = &self.donor_id else {
+            return false;
+        };
+        PRIVATE_OVERRIDES.iter().find(|o| donor_id == **o).is_some()
+    }
+}
+
 impl TryFrom<&EveryOrgDonorCsv> for Donor {
     type Error = EveryOrgToDonorError;
     fn try_from(value: &EveryOrgDonorCsv) -> Result<Donor, EveryOrgToDonorError> {
         // This is _very_ important to check. We can't leak non-public information
-        if value.public_supporter != Some("true".to_string()) {
+        if value.public_supporter != Some("true".to_string()) && !value.has_private_override() {
             return Err(EveryOrgToDonorError::PrivateSupporter);
         }
 
